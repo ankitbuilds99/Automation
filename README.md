@@ -343,7 +343,7 @@ Slack is the notification surface for review alerts, stale queues, service-down 
 | Layer | Technology | Responsibility |
 | --- | --- | --- |
 | Workflow orchestration | n8n | Triggers, routing, credentials, and execution |
-| LLM inference | Groq | AI inference through n8n LangChain nodes |
+| LLM inference | Groq, OpenAI, Anthropic Claude, Google Gemini, DeepSeek | Groq-native business workflows plus the optional provider router |
 | AI models | openai/gpt-oss-120b; qwen/qwen3.8-27b | Email/health reasoning and Discord classification/drafting |
 | Email | Gmail and SMTP | Intake, replies, invoice, and reminder delivery |
 | Chat | Discord REST API and n8n Discord nodes | Polling, replies, acknowledgements, and health checks |
@@ -386,7 +386,7 @@ Groq also exposes speech and audio models, but the workflows in this repository 
 
 To switch models, update the model field in the relevant Groq Chat Model node, test structured-output compatibility, and validate the safety and review branches before activation. Changing a model does not change the deterministic billing path.
 
-For the audited provider boundary, output contract, and provider-specific setup guidance, see [`LLM_PROVIDER_CONFIGURATION.md`](./LLM_PROVIDER_CONFIGURATION.md). The provider router workflow supports OpenAI, Anthropic Claude, Google Gemini, Groq, and DeepSeek; the original business workflows remain Groq-native until migrated to call the router.
+For the audited provider boundary, output contract, and provider-specific setup guidance, see [`LLM_PROVIDER_CONFIGURATION.md`](./LLM_PROVIDER_CONFIGURATION.md). The separate provider router supports OpenAI, Anthropic Claude, Google Gemini, Groq, and DeepSeek; the original business workflows remain unchanged and Groq-native unless you explicitly connect them to the router.
 
 ## Repository structure
 
@@ -440,12 +440,13 @@ The exports use Google Sheets as lightweight operational state. Spreadsheet IDs 
 Then:
 
 1. Open n8n.
-2. Import all four JSON files.
-3. Configure n8n credentials.
-4. Replace spreadsheet IDs, worksheet names, Discord IDs, Slack destinations, and SMTP sender settings.
-5. Create the sheet columns documented above.
-6. Test payment, email, Discord, review, sender, stale, and health paths with fake data.
-7. Activate workflows manually only after validation.
+2. Import the four business workflow JSON files.
+3. Optionally import `Automation System LLM Provider Router.json` if users should choose providers through one gateway.
+4. Configure n8n credentials and provider environment variables.
+5. Replace spreadsheet IDs, worksheet names, Discord IDs, Slack destinations, and SMTP sender settings.
+6. Create the sheet columns documented above.
+7. Test payment, email, Discord, review, sender, stale, health, and provider-router paths with fake data.
+8. Activate workflows manually only after validation.
 
 > **Do not activate imported workflows before replacing repository-specific credentials, destination IDs, hard-coded test configuration, and exposed secret material.**
 
@@ -454,6 +455,7 @@ Then:
 | Configuration | Required | Where |
 | --- | --- | --- |
 | Groq credential | Yes | Groq Chat Model nodes |
+| Provider router API keys | Optional | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY`, and `DEEPSEEK_API_KEY` in the n8n runtime environment |
 | Gmail OAuth | Yes | Gmail trigger/read/send nodes |
 | Google Sheets OAuth | Yes | Google Sheets nodes |
 | Discord bot credential/token | Yes | Discord nodes and REST request |
