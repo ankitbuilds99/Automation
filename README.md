@@ -386,12 +386,13 @@ Groq also exposes speech and audio models, but the workflows in this repository 
 
 To switch models, update the model field in the relevant Groq Chat Model node, test structured-output compatibility, and validate the safety and review branches before activation. Changing a model does not change the deterministic billing path.
 
-For the audited provider boundary, output contract, and provider-specific setup guidance, see [`LLM_PROVIDER_CONFIGURATION.md`](./LLM_PROVIDER_CONFIGURATION.md). The current exports are Groq-only; OpenAI, Anthropic Claude, Google Gemini, and DeepSeek are documented adapter options but are not yet runtime-connected in the JSON workflows.
+For the audited provider boundary, output contract, and provider-specific setup guidance, see [`LLM_PROVIDER_CONFIGURATION.md`](./LLM_PROVIDER_CONFIGURATION.md). The provider router workflow supports OpenAI, Anthropic Claude, Google Gemini, Groq, and DeepSeek; the original business workflows remain Groq-native until migrated to call the router.
 
 ## Repository structure
 
     Relayo/
     ├── README.md
+    ├── Automation System LLM Provider Router.json
     ├── Relayo Email Response Handler.json
     ├── Relayo Billing & Invoice Monitor.json
     ├── Relayo Discord Message Handler.json
@@ -400,6 +401,7 @@ For the audited provider boundary, output contract, and provider-specific setup 
 
 | File | Purpose |
 | --- | --- |
+| `Automation System LLM Provider Router.json` | Selects OpenAI, Anthropic Claude, Google Gemini, Groq, or DeepSeek and normalizes responses |
 | `Relayo Email Response Handler.json` | Gmail intake, AI classification, replies, review, and email idempotency |
 | `Relayo Billing & Invoice Monitor.json` | Payment webhook, deterministic invoice email, overdue detection, and reminders |
 | `Relayo Discord Message Handler.json` | One-minute polling, AI replies, review queue, and approved sender |

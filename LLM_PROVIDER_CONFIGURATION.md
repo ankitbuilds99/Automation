@@ -69,4 +69,15 @@ The existing Discord parser has a defensive fallback of `LOW` for `flag` when pa
 
 ## Important boundary
 
-This repository does not yet include a runtime provider selector or automatic failover router. Adding one safely requires duplicating or routing the LangChain model branch in each n8n workflow and normalizing provider-specific response formats. The existing workflows remain Groq-backed until that adapter is wired and tested.
+The repository now includes Automation System LLM Provider Router.json. Import it as a separate n8n workflow, then call its webhook with provider, model, system_prompt, and user_prompt. It returns a normalized text field for the existing JSON parsers.
+
+Example request:
+
+    {
+      "provider": "deepseek",
+      "model": "deepseek-chat",
+      "system_prompt": "Return only valid JSON.",
+      "user_prompt": "Classify this customer message: ..."
+    }
+
+Set API keys as n8n environment variables: OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY, GROQ_API_KEY, and DEEPSEEK_API_KEY. The original workflow exports remain Groq-native until their LangChain model branches are migrated to call this router; do not activate both paths for the same production traffic without testing.

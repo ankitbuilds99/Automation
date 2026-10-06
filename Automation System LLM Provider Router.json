@@ -1,0 +1,74 @@
+{
+  "name": "Automation System LLM Provider Router",
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "nodes": [
+    {
+      "parameters": { "httpMethod": "POST", "path": "automation-system/llm", "responseMode": "lastNode", "options": {} },
+      "id": "provider-router-webhook",
+      "name": "LLM Request",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 300],
+      "webhookId": "automation-system-llm-router"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $json.body || $json;\\nconst provider = String(body.provider || 'groq').toLowerCase();\\nconst models = { openai: body.model || 'gpt-4o-mini', anthropic: body.model || 'claude-3-5-haiku-latest', gemini: body.model || 'gemini-2.0-flash', groq: body.model || 'openai/gpt-oss-120b', deepseek: body.model || 'deepseek-chat' };\\nif (!models[provider]) throw new Error('Unsupported provider');\\nif (!body.user_prompt) throw new Error('user_prompt is required');\\nreturn [{ json: { provider, model: models[provider], system_prompt: body.system_prompt || '', user_prompt: body.user_prompt, temperature: body.temperature ?? 0 } }];"
+      },
+      "id": "normalize-request",
+      "name": "Normalize Provider Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": { "conditions": { "string": [{ "value1": "={{ $json.provider }}", "operation": "equals", "value2": "openai" }] } },
+      "id": "provider-switch",
+      "name": "Select Provider",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 1,
+      "position": [440, 300]
+    },
+    {
+      "parameters": { "method": "POST", "url": "https://api.openai.com/v1/chat/completions", "sendHeaders": true, "headerParameters": { "parameters": [{ "name": "Authorization", "value": "=Bearer {{ $env.OPENAI_API_KEY }}" }, { "name": "Content-Type", "value": "application/json" }] }, "sendBody": true, "specifyBody": "json", "jsonBody": "={{ JSON.stringify({ model: $json.model, temperature: $json.temperature, messages: [{ role: 'system', content: $json.system_prompt }, { role: 'user', content: $json.user_prompt }] }) }}", "options": {} },
+      "id": "openai-request", "name": "OpenAI", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [700, 0]
+    },
+    {
+      "parameters": { "method": "POST", "url": "https://api.anthropic.com/v1/messages", "sendHeaders": true, "headerParameters": { "parameters": [{ "name": "x-api-key", "value": "={{ $env.ANTHROPIC_API_KEY }}" }, { "name": "anthropic-version", "value": "2023-06-01" }, { "name": "Content-Type", "value": "application/json" }] }, "sendBody": true, "specifyBody": "json", "jsonBody": "={{ JSON.stringify({ model: $json.model, max_tokens: 2048, system: $json.system_prompt, messages: [{ role: 'user', content: $json.user_prompt }] }) }}", "options": {} },
+      "id": "anthropic-request", "name": "Anthropic Claude", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [700, 150]
+    },
+    {
+      "parameters": { "method": "POST", "url": "https://generativelanguage.googleapis.com/v1beta/models/{{ $json.model }}:generateContent?key={{ $env.GEMINI_API_KEY }}", "sendHeaders": true, "headerParameters": { "parameters": [{ "name": "Content-Type", "value": "application/json" }] }, "sendBody": true, "specifyBody": "json", "jsonBody": "={{ JSON.stringify({ systemInstruction: { parts: [{ text: $json.system_prompt }] }, contents: [{ role: 'user', parts: [{ text: $json.user_prompt }] }], generationConfig: { temperature: $json.temperature } }) }}", "options": {} },
+      "id": "gemini-request", "name": "Google Gemini", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [700, 300]
+    },
+    {
+      "parameters": { "method": "POST", "url": "https://api.groq.com/openai/v1/chat/completions", "sendHeaders": true, "headerParameters": { "parameters": [{ "name": "Authorization", "value": "=Bearer {{ $env.GROQ_API_KEY }}" }, { "name": "Content-Type", "value": "application/json" }] }, "sendBody": true, "specifyBody": "json", "jsonBody": "={{ JSON.stringify({ model: $json.model, temperature: $json.temperature, messages: [{ role: 'system', content: $json.system_prompt }, { role: 'user', content: $json.user_prompt }] }) }}", "options": {} },
+      "id": "groq-request", "name": "Groq", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [700, 450]
+    },
+    {
+      "parameters": { "method": "POST", "url": "https://api.deepseek.com/chat/completions", "sendHeaders": true, "headerParameters": { "parameters": [{ "name": "Authorization", "value": "=Bearer {{ $env.DEEPSEEK_API_KEY }}" }, { "name": "Content-Type", "value": "application/json" }] }, "sendBody": true, "specifyBody": "json", "jsonBody": "={{ JSON.stringify({ model: $json.model, temperature: $json.temperature, messages: [{ role: 'system', content: $json.system_prompt }, { role: 'user', content: $json.user_prompt }] }) }}", "options": {} },
+      "id": "deepseek-request", "name": "DeepSeek", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [700, 600]
+    },
+    {
+      "parameters": { "jsCode": "const provider = $('Normalize Provider Request').first().json.provider;\\nconst data = $json;\\nlet text = '';\\nif (provider === 'anthropic') text = data.content?.[0]?.text || '';\\nelse if (provider === 'gemini') text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';\\nelse text = data.choices?.[0]?.message?.content || '';\\nreturn [{ json: { provider, model: $('Normalize Provider Request').first().json.model, text, raw: data } }];" },
+      "id": "normalize-response", "name": "Normalize Response", "type": "n8n-nodes-base.code", "typeVersion": 2, "position": [980, 300]
+    }
+  ],
+  "connections": {
+    "LLM Request": { "main": [[{ "node": "Normalize Provider Request", "type": "main", "index": 0 }]] },
+    "Normalize Provider Request": { "main": [[{ "node": "Select Provider", "type": "main", "index": 0 }]] },
+    "Select Provider": { "main": [
+      [{ "node": "OpenAI", "type": "main", "index": 0 }],
+      [{ "node": "Anthropic Claude", "type": "main", "index": 0 }],
+      [{ "node": "Google Gemini", "type": "main", "index": 0 }],
+      [{ "node": "Groq", "type": "main", "index": 0 }],
+      [{ "node": "DeepSeek", "type": "main", "index": 0 }]
+    ] },
+    "OpenAI": { "main": [[{ "node": "Normalize Response", "type": "main", "index": 0 }]] },
+    "Anthropic Claude": { "main": [[{ "node": "Normalize Response", "type": "main", "index": 0 }]] },
+    "Google Gemini": { "main": [[{ "node": "Normalize Response", "type": "main", "index": 0 }]] },
+    "Groq": { "main": [[{ "node": "Normalize Response", "type": "main", "index": 0 }]] },
+    "DeepSeek": { "main": [[{ "node": "Normalize Response", "type": "main", "index": 0 }]] }
+  }
+}
