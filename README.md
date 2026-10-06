@@ -1,116 +1,180 @@
-# ⚡ Relayo
+# Relayo
 
-**An AI automation system that runs a messaging startup's inbox, billing, and social channels — so a human doesn't have to babysit all three.**
+> A human-in-the-loop AI operations layer for inboxes, billing, and customer conversations.
 
-Built in n8n. Four independent workflows. Every risky decision passes through a human before it goes out.
+Relayo is a collection of production-minded [n8n](https://n8n.io/) workflows that automate repetitive operations across Gmail, Google Sheets, Discord, Slack, and Groq. It classifies incoming work, prepares responses, applies safety rules, and routes sensitive decisions to a human reviewer.
 
----
+The project is designed around a simple principle:
 
-## 🧩 Why This Exists
-
-Modeled on a real AI Automation Engineer job posting for an early-stage messaging startup. The ask: a multi-agent system automating email response, billing/invoice monitoring, social media interactions, and routine admin work — with human-in-the-loop oversight, not blind automation.
-
-This is my answer to that brief, built end-to-end as a portfolio project.
-
-## 🚀 What It Does
-
-### 📧 Email Response Handler
-Reads every incoming email, figures out what it is, drafts a reply, and decides for itself whether that reply is safe to send or needs a human's eyes first.
-- Classifies: support / billing / partnership / spam
-- Auto-sends low-risk replies, flags the rest for review
-- **Spam gets silently discarded** — no reply, no wasted human time
-- Hardened against prompt injection hidden inside email content
-- Won't double-process the same email twice
-
-### 💰 Billing & Invoice Monitor
-- Generates and logs invoices the moment a payment comes in
-- Sweeps for overdue customers on a schedule
-- **Never auto-sends a payment dispute reply** — money issues always go to a human first
-
-### 💬 Discord Message Handler
-Stands in for LinkedIn/Meta (their APIs aren't open to individual devs). Same classify → draft → decide logic, applied to a live chat channel.
-- Polls for new messages (n8n has no native Discord trigger — built a custom polling + state-tracking solution)
-- Auto-replies to routine messages
-- Sends an instant "we've seen this" acknowledgment on flagged ones, because silence in a chat reads as being ignored
-
-### 🩺 Stale-Flag Monitor + Service Health Check
-The system watches itself.
-- Flags any human review sitting untouched for 3+ days, broken down by source
-- Pings Groq, Gmail, Sheets, and Discord on a schedule and raises an alert the moment one goes down
-
-## 🛠️ Tech Stack
-
-`n8n` · `Groq` — `openai/gpt-oss-120b` (Email Handler, Health Check) & `qwen/qwen3-32b` (Discord Handler) · `Google Sheets` · `Gmail` · `Discord` · `Slack`
-
-## 🏗️ Architecture
-
-Every workflow follows the same backbone:
-classify → draft → decide → auto-send OR flag for human review
-
-Flagged items never sit inside a paused, resource-holding execution. They're logged to a sheet, and a **separate, decoupled workflow** picks them up once a human approves — because a human might take minutes or might take hours, and nothing should be stuck waiting on them.
-
-1. **Billing & Invoice Monitor** — Payment-Received → Overdue-Sweep → Send-Warning (decoupled)
-2. **Email Response Handler** — Intake & Classification → Send Reviewed Replies (decoupled)
-3. **Discord Message Handler** — Intake & Auto-Response → Send Reviewed Discord Replies (decoupled)
-4. **Stale-Flag Monitor + Service Health Check** — two independent scheduled watchdogs
-
-## 🔍 How It Works
-
-*Using Email Response Handler as a representative example — Billing, Discord, and the Stale-Flag/Health Check workflows follow the same classify → decide → act-or-flag backbone, just with different triggers.*
-
-```
-New email arrives
-   │
-   ├─ Already processed before? ── Yes ──► stop (no duplicate replies)
-   │
-   No
-   │
-Log as processed → classify + draft + decide (one LLM call, strict JSON out)
-   │
-   ├─ Spam? ── Yes ──► discard silently
-   │
-   No
-   │
-   ├─ Flagged? ── Yes ──► review sheet → human edits/approves → sent by a separate scheduled workflow
-   │
-   No ──► reply sent immediately
+```text
+classify → draft → decide → act or request human review
 ```
 
-## 🧠 Key Design Decisions
+Automation handles routine work. People retain control over money, disputes, ambiguous requests, and other high-impact actions.
 
-- **Invoices are templated, never LLM-generated.** Exact amounts shouldn't come from something non-deterministic.
-- **Review and send are always two separate workflows.** A paused execution waiting on a human is a wasted resource sitting idle for however long they take.
-- **Every classification prompt carries explicit phishing/scam indicators and prompt-injection defenses.** An LLM reading untrusted inbound content has to treat it as data, never as instructions — tested against real injection attempts during development.
-- **Billing disputes are *always* flagged**, even though it grows the review queue. An auto-sent "I'll investigate" with no actual investigation happening is a broken promise sitting in a customer's inbox — worse than one more item for a human to glance at.
-- **Discord polling, not webhooks.** n8n has no Discord trigger node, and Discord doesn't push events to arbitrary webhooks — so this uses scheduled polling against Discord's REST API, with the last-seen message ID held in n8n's workflow static data (no external sheet needed for one small value).
+## Highlights
 
-## ⚙️ Setup
+- **Email operations:** classify Gmail messages, draft replies, detect spam, and prevent duplicate processing.
+- **Billing operations:** record payments, generate deterministic invoice data, identify overdue accounts, and route disputes for review.
+- **Discord operations:** poll for new messages, respond to routine conversations, and acknowledge messages requiring human attention.
+- **Operational monitoring:** check dependent services and surface stale review items before they become customer-impacting delays.
+- **Decoupled human review:** review queues are stored externally so a workflow execution never remains open while waiting for a person.
+- **Prompt-injection awareness:** inbound message content is treated as untrusted data, not as instructions to the automation.
 
-### Prerequisites
-- n8n (self-hosted)
-- Groq API key — free at [console.groq.com](https://console.groq.com)
-- Google account with Sheets + Gmail access
-- A Discord bot token ([developer.discord.com](https://discord.com/developers)) with Message Content Intent enabled
-- A Slack workspace with a bot token
+## Workflow Inventory
 
-### Steps
-1. Clone this repository
-2. Import all four workflow JSON files into n8n
-3. Set up credentials: Groq API key, Google Sheets OAuth, Gmail OAuth, Discord bot token, Slack bot token
-4. Create the sheets below and point each workflow's Sheets nodes at them
-5. Drop in your Discord channel ID and bot token
-6. Activate everything
+| Workflow | File | Responsibility |
+| --- | --- | --- |
+| Email Response Handler | [`Relayo Email Response Handler.json`](./Relayo%20Email%20Response%20Handler.json) | Classifies Gmail messages, drafts responses, and routes risky messages for review. |
+| Billing & Invoice Monitor | [`Relayo Billing & Invoice Monitor.json`](./Relayo%20Billing%20%26%20Invoice%20Monitor.json) | Records payment events, maintains invoice data, and monitors overdue accounts. |
+| Discord Message Handler | [`Relayo Discord Message Handler.json`](./Relayo%20Discord%20Message%20Handler.json) | Polls Discord, handles routine messages, and records human-review items. |
+| Health Checkup | [`Relayo Health-Checkup Workflow.json`](./Relayo%20Health-Checkup%20Workflow.json) | Verifies service availability and reports stale review queues. |
 
-## 📊 Sheets
+All workflows are exported inactive. Review credentials, variables, destinations, and safety rules before activating them.
 
-| Sheet | Purpose |
-|---|---|
-| **Billing Log** | Customer ID, Name, Email, Plan, Amount, Currency, Payment Date, Due Date, Transaction ID, Invoice ID, Status |
-| **Flagged for Review (Billing)** | Overdue customers awaiting human sign-off, with a Flagged Date for staleness tracking |
-| **Processed Emails** | Gmail message IDs — prevents double-processing the same email |
-| **Flagged Emails for Review** | ID, Email, Original Message, LLM Draft, Classification, Human Draft, Allowed, Status, Flagged Date |
-| **Flagged Discord Messages** | Same review pattern, applied to Discord |
+## Architecture
 
-## 🙋 About
+Relayo separates intake, decision-making, and execution:
 
-A self-directed project, built to prove I can design and ship a complete AI automation system — not a demo, but something that actually handles real inboxes, real money, and real conversations, with a human always in the loop where it counts.
+```text
+External event
+     │
+     ▼
+Normalize and deduplicate
+     │
+     ▼
+Classify + draft with a constrained JSON response
+     │
+     ├── Low-risk ─────────────► Automatic action
+     │
+     └── Sensitive or uncertain ► Review queue ► Human approval ► Separate sender workflow
+```
+
+This separation provides three safeguards:
+
+1. **No duplicate actions:** message and event identifiers are recorded before processing continues.
+2. **No unattended financial decisions:** disputes and billing exceptions remain subject to human approval.
+3. **No long-lived paused executions:** the review queue is durable and independent of the workflow that created it.
+
+## Technology Stack
+
+- **Automation:** n8n
+- **LLM inference:** Groq
+- **Models:** `openai/gpt-oss-120b` and `qwen/qwen3-32b` as configured in the exported workflows
+- **Data and review queues:** Google Sheets
+- **Communication:** Gmail, Discord, and Slack
+- **Workflow format:** n8n JSON exports
+
+## Repository Layout
+
+```text
+.
+├── Relayo Billing & Invoice Monitor.json
+├── Relayo Discord Message Handler.json
+├── Relayo Email Response Handler.json
+├── Relayo Health-Checkup Workflow.json
+├── LICENSE
+└── README.md
+```
+
+## Prerequisites
+
+- A self-hosted or hosted n8n instance with workflow import permission.
+- A Groq API key.
+- Google OAuth credentials with Gmail and Google Sheets access.
+- A Discord application and bot token with the Message Content Intent enabled where required.
+- A Slack app and bot token if Slack notifications are enabled.
+- Separate test accounts, channels, and spreadsheets for initial validation.
+
+## Installation and Setup
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/ankit25bcs10610/Automation.git
+cd Automation
+```
+
+### 2. Import the workflows
+
+In n8n, select **Workflows → Import from File** and import each JSON file in this repository.
+
+### 3. Configure credentials
+
+Create or select credentials for Groq, Gmail OAuth2, Google Sheets OAuth2, Discord, and Slack as required by each workflow. Never commit API keys, OAuth secrets, webhook URLs, or exported credentials.
+
+### 4. Create the data sheets
+
+Create the sheets described in the next section. Match the column names used by the workflow nodes, then update each Google Sheets node with the correct spreadsheet and worksheet IDs.
+
+### 5. Configure destinations and schedules
+
+Set the Gmail mailbox, Discord channel, Slack destination, spreadsheet IDs, polling interval, and health-check schedule for your environment. Keep workflows inactive until testing is complete.
+
+### 6. Test, then activate
+
+Run each workflow manually with test data. Confirm automatic actions, review records, deduplication, failure paths, and notifications before enabling production schedules.
+
+## Google Sheets Data Model
+
+| Sheet | Purpose | Typical fields |
+| --- | --- | --- |
+| Billing Log | Payment and invoice records | Customer ID, customer name, email, plan, amount, currency, payment date, due date, transaction ID, invoice ID, status |
+| Flagged for Review (Billing) | Billing items awaiting approval | Customer details, reason, flagged date, reviewer decision, status |
+| Processed Emails | Email deduplication | Gmail message ID, processed date, processing status |
+| Flagged Emails for Review | Email review queue | Message ID, sender, original message, LLM draft, classification, human draft, approval, status, flagged date |
+| Flagged Discord Messages | Discord review queue | Message ID, channel, author, original message, draft, approval, status, flagged date |
+
+Treat these sheets as operational data and restrict access using least-privilege permissions.
+
+## Safety Model
+
+Relayo is an automation template, not a guarantee that an integration is safe for every environment. Before production use:
+
+- Keep billing disputes, refunds, account changes, and ambiguous requests behind human approval.
+- Use deterministic templates for amounts, dates, invoice identifiers, and other financial values.
+- Treat every inbound message as untrusted content and never allow it to override workflow policy.
+- Add allowlists for recipients, channels, domains, and spreadsheet destinations where appropriate.
+- Test duplicate delivery, malformed payloads, provider outages, rate limits, and partial failures.
+- Log approvals and final actions so an operator can reconstruct what happened.
+- Rotate credentials and review n8n execution history regularly.
+
+## Validation Checklist
+
+Before activating a workflow, verify:
+
+- [ ] Credentials resolve successfully in n8n.
+- [ ] Test messages create exactly one processing record.
+- [ ] Replaying the same event does not send a duplicate response.
+- [ ] Spam and unsupported content follow the intended no-response path.
+- [ ] Sensitive cases are added to the correct review sheet.
+- [ ] Human-approved items are sent only once.
+- [ ] Billing values come from trusted fields or templates, not generated prose.
+- [ ] Provider failures create an actionable alert.
+- [ ] Stale review items are detected at the configured threshold.
+- [ ] No secrets or personal data are present in exported workflow files or commits.
+
+## Known Constraints
+
+- The exported workflows require environment-specific credentials and IDs; they are not plug-and-play deployments.
+- Discord intake uses polling because the workflow does not rely on a native Discord trigger.
+- Google Sheets is suitable for a lightweight review queue, but high-volume deployments should move operational state to a transactional datastore.
+- Model output, provider availability, and API limits can change. Use explicit validation and fallback behavior around every external call.
+
+## Contributing
+
+1. Create a feature branch from `main`.
+2. Make focused changes and avoid committing secrets or live customer data.
+3. Import changed workflows into a test n8n instance and run the validation checklist.
+4. Update this README when workflow names, credentials, sheets, or safety behavior change.
+5. Open a pull request with a clear summary, test evidence, and migration steps if needed.
+
+## License
+
+This project is distributed under the [Apache License 2.0](./LICENSE).
+
+## Author
+
+**Ankit Pandey**
+
+Email: [ankit.25bcs10610@sst.scaler.com](mailto:ankit.25bcs10610@sst.scaler.com)
