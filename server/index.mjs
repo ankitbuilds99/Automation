@@ -15,6 +15,20 @@ const server = createServer(async (request, response) => {
   }
 
   if (request.method === 'GET' && request.url === '/api/health') return sendJson(response, 200, { status: 'ok', sourceConfigured: Boolean(sourceUrl) })
+  const approvalMatch = request.url?.match(/^\/api\/reviews\/([^/]+)\/approve$/)
+  if (request.method === 'POST' && approvalMatch) {
+    if (!sourceUrl) return sendJson(response, 503, { error: 'DASHBOARD_SOURCE_URL is not configured' })
+    let body = ''
+    for await (const chunk of request) body += chunk
+    try {
+      const upstream = await fetch(`${sourceUrl.replace(/\/$/, '')}/reviews/${approvalMatch[1]}/approve`, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body })
+      const result = await upstream.text()
+      response.writeHead(upstream.status, { 'content-type': upstream.headers.get('content-type') || 'application/json; charset=utf-8', 'cache-control': 'no-store', 'access-control-allow-origin': '*' })
+      return response.end(result)
+    } catch (error) {
+      return sendJson(response, 502, { error: 'Dashboard source unavailable', detail: error instanceof Error ? error.message : 'Unknown error' })
+    }
+  }
   if (request.method !== 'GET' || request.url !== '/api/dashboard') return sendJson(response, 404, { error: 'Not found' })
   if (!sourceUrl) return sendJson(response, 503, { error: 'DASHBOARD_SOURCE_URL is not configured' })
 
