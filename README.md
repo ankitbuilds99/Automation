@@ -1,4 +1,4 @@
-# Relayo
+# Automation System
 
 ### Human-Governed AI Operations for Customer Communication & Billing
 
@@ -10,15 +10,15 @@
 [![Slack](https://img.shields.io/badge/operations-Slack-4A154B?logo=slack&logoColor=white)](https://slack.com/)
 [![JavaScript](https://img.shields.io/badge/logic-JavaScript-F7DF1E?logo=javascript&logoColor=111111)](https://developer.mozilla.org/en-US/docs/Web/JavaScript)
 
-> Relayo connects AI reasoning with deterministic workflows and human approval to automate email, billing, and community operations without giving an LLM unrestricted control over consequential actions.
+> Automation System connects AI reasoning with deterministic workflows and human approval to automate email, billing, and community operations without giving an LLM unrestricted control over consequential actions.
 
 **AI when judgment helps. Deterministic logic when correctness matters. Humans when consequences matter.**
 
-## What is Relayo?
+## What is Automation System?
 
-Relayo is an n8n-based AI automation system for routine customer-facing operations. It combines AI-assisted classification and drafting with deterministic business logic, human approval, communication orchestration, billing automation, prompt-injection protection, idempotency, service-health checks, stale-review detection, and Slack alerts.
+Automation System is an n8n-based AI automation system for routine customer-facing operations. It combines AI-assisted classification and drafting with deterministic business logic, human approval, communication orchestration, billing automation, prompt-injection protection, idempotency, service-health checks, stale-review detection, and Slack alerts.
 
-Relayo is **not merely an AI chatbot**. It is an operations layer: it observes events, interprets them, applies explicit policy gates, executes low-risk work, and persists high-risk work for asynchronous human review.
+Automation System is **not merely an AI chatbot**. It is an operations layer: it observes events, interprets them, applies explicit policy gates, executes low-risk work, and persists high-risk work for asynchronous human review.
 
 ## The operating model
 
@@ -46,7 +46,7 @@ flowchart TB
         Discord[Discord messages]
         Payment[Payment webhook]
     end
-    subgraph Relayo["Relayo automation layer"]
+    subgraph Automation System["Automation System automation layer"]
         EmailOps[Email operations]
         DiscordOps[Discord operations]
         BillingOps[Billing operations]
@@ -264,7 +264,7 @@ The workflow probes Groq, retrieves one Gmail message, reads Google Sheets, and 
 
 ## Human-Governed Automation
 
-Relayo does not give an LLM unrestricted permission to communicate or make financial decisions.
+Automation System does not give an LLM unrestricted permission to communicate or make financial decisions.
 
     Incoming operation
             |
@@ -287,7 +287,7 @@ Relayo does not give an LLM unrestricted permission to communicate or make finan
 
 This is a **decoupled asynchronous approval architecture**:
 
-1. Relayo persists the review item.
+1. Automation System persists the review item.
 2. The initial execution finishes.
 3. A human edits or approves it later.
 4. Another scheduled workflow executes approved actions.
@@ -328,7 +328,7 @@ Review rows use explicit fields such as Allowed, Approved, checked, Status, and 
 
 ## Observability
 
-Relayo monitors both machine health and human workflow health.
+Automation System monitors both machine health and human workflow health.
 
 **Machine health:** Groq, Gmail, Google Sheets, and Discord every six hours.
 
@@ -351,6 +351,41 @@ Slack is the notification surface for review alerts, stale queues, service-down 
 | Operations | Slack | Review and operational alerts |
 | Logic | JavaScript Code nodes | Parsing, invoice formatting, filtering, cursors, and aggregation |
 
+## LLM provider and model options
+
+### Provider used by this repository
+
+The imported workflows use **Groq** through n8n's Groq Chat Model node. The models currently configured in the exports are:
+
+| Workflow use | Configured model ID |
+| --- | --- |
+| Email classification, drafting, and health probe | `openai/gpt-oss-120b` |
+| Discord classification and drafting | `qwen/qwen3.8-27b` |
+
+### Groq model catalog
+
+Groq's catalog changes over time. The following options were available when this README was updated; confirm availability in the [official Groq supported-models catalog](https://console.groq.com/docs/models) before changing a workflow.
+
+| Availability | Model ID | Typical use |
+| --- | --- | --- |
+| Production | `llama-3.1-8b-instant` | Fast, lower-cost classification and routing |
+| Production | `llama-3.3-70b-versatile` | General-purpose higher-quality text tasks |
+| Production | `openai/gpt-oss-120b` | Complex reasoning and drafting; used by Email and Health workflows |
+| Production | `openai/gpt-oss-20b` | Faster, lower-cost reasoning alternative |
+| Preview | `minimaxai/minimax-m2.7` | Evaluation of high-capability preview inference |
+| Preview | `openai/gpt-oss-safeguard-20b` | Safety-focused classification experiments |
+| Preview | `qwen/qwen3.8-27b` | Discord classification and drafting in this repository |
+| Preview | `meta-llama/llama-prompt-guard-2-22m` | Prompt-injection detection experiments |
+| Preview | `meta-llama/llama-prompt-guard-2-86m` | Prompt-injection detection experiments |
+
+Groq also exposes speech and audio models, but the workflows in this repository require text chat models. To discover the live catalog instead of relying on a static README list:
+
+    curl -X GET "https://api.groq.com/openai/v1/models" \
+      -H "Authorization: Bearer $GROQ_API_KEY" \
+      -H "Content-Type: application/json"
+
+To switch models, update the model field in the relevant Groq Chat Model node, test structured-output compatibility, and validate the safety and review branches before activation. Changing a model does not change the deterministic billing path.
+
 ## Repository structure
 
     Relayo/
@@ -363,10 +398,10 @@ Slack is the notification surface for review alerts, stale queues, service-down 
 
 | File | Purpose |
 | --- | --- |
-| Relayo Email Response Handler.json | Gmail intake, AI classification, replies, review, and email idempotency |
-| Relayo Billing & Invoice Monitor.json | Payment webhook, deterministic invoice email, overdue detection, and reminders |
-| Relayo Discord Message Handler.json | One-minute polling, AI replies, review queue, and approved sender |
-| Relayo Health-Checkup Workflow.json | Stale-review scan and dependency checks |
+| `Relayo Email Response Handler.json` | Gmail intake, AI classification, replies, review, and email idempotency |
+| `Relayo Billing & Invoice Monitor.json` | Payment webhook, deterministic invoice email, overdue detection, and reminders |
+| `Relayo Discord Message Handler.json` | One-minute polling, AI replies, review queue, and approved sender |
+| `Relayo Health-Checkup Workflow.json` | Stale-review scan and dependency checks |
 | LICENSE | Apache License 2.0 |
 
 ## Google Sheets data model
@@ -527,7 +562,7 @@ These are potential improvements, not implemented features:
 
 ## License
 
-Relayo is distributed under the [Apache License 2.0](./LICENSE).
+Automation System is distributed under the [Apache License 2.0](./LICENSE).
 
 ## Author and project context
 
@@ -535,4 +570,4 @@ Relayo is distributed under the [Apache License 2.0](./LICENSE).
 
 [ankit.25bcs10610@sst.scaler.com](mailto:ankit.25bcs10610@sst.scaler.com)
 
-Relayo is a portfolio/reference implementation focused on practical AI automation architecture: useful automation, explicit guardrails, durable review state, and clear human accountability.
+Automation System is a portfolio/reference implementation focused on practical AI automation architecture: useful automation, explicit guardrails, durable review state, and clear human accountability.
