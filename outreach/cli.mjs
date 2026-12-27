@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { config } from './config.mjs';
-import { openStore, putCompany, putContact, markEligible, approve, suppress, setPaused, metrics, now, event } from './store.mjs';
+import { openStore, putCompany, putContact, markEligible, grantPermission, approve, suppress, setPaused, metrics, now, event } from './store.mjs';
 import { providers } from './providers.mjs';
 import { parseCsv,toCsv } from './csv.mjs';
 const c=config(), db=openStore(c.db);
@@ -28,7 +28,7 @@ try {
       else suppress(db,contact.email,'verification_failed');
       show(db.prepare('SELECT id,email,verified_at,status FROM contacts WHERE id=?').get(contact.id));break;
     }
-    case 'eligible': markEligible(db,Number(args[0]),args.slice(1).join(' '));show({updated:true});break;
+    case 'eligible': grantPermission(db,Number(args[0]),{basis:args[1],expiresAt:args[2],source:args.slice(3).join(' ')});show({updated:true});break;
     case 'drafts': show(db.prepare("SELECT messages.*,contacts.email FROM messages JOIN contacts ON contacts.id=messages.contact_id WHERE messages.status IN ('draft','approved') ORDER BY messages.id").all());break;
     case 'approve': approve(db,Number(args[0]));show({approved:true});break;
     case 'reject': {
@@ -54,6 +54,6 @@ try {
       const rows=db.prepare("SELECT contacts.id,companies.name company,companies.domain,companies.score,contacts.name,contacts.role,contacts.email,contacts.status,contacts.step,contacts.sent_at,contacts.next_at FROM contacts JOIN companies ON companies.id=contacts.company_id ORDER BY contacts.id").all();
       writeFileSync(args[0],toCsv(rows),{mode:0o600});show({exported:rows.length});break;
     }
-    default: console.error('Commands: import FILE | contacts | verify ID | eligible ID NOTE | drafts | approve ID | reject ID | suppress EMAIL REASON | pause | resume | metrics | events | uncertain | cancel-uncertain ID reviewed | export FILE');process.exitCode=1;
+    default: console.error('Commands: import FILE | contacts | verify ID | eligible ID BASIS EXPIRY SOURCE | drafts | approve ID | reject ID | suppress EMAIL REASON | pause | resume | metrics | events | uncertain | cancel-uncertain ID reviewed | export FILE');process.exitCode=1;
   }
 } catch(e){console.error(e.message);process.exitCode=1;} finally{db.close();}

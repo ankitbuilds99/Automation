@@ -581,3 +581,5 @@ Automation System is a portfolio/reference implementation focused on practical A
 ## Neyvro outbound automation
 
 The `outreach/` directory contains a separate n8n-driven, approval-first email outreach pilot: research, qualification, contact discovery/verification, draft generation, sending, follow-up and reply monitoring. See [setup and safety instructions](outreach/README.md). Run `npm run test:outreach` for offline tests. Live sends are disabled by default.
+
+For Zoho SMTP/IMAP, Docker Compose, a local dashboard and optional Sheets/CRM integrations, see [Zoho deployment](outreach/DEPLOY-ZOHO.md).

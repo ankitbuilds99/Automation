@@ -9,3 +9,4 @@ vite.config.d.ts
 !.env.example
 !outreach/.env.example
 outreach-data/
+outreach/compose-workflows/
