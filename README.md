@@ -577,3 +577,7 @@ Automation System is distributed under the [Apache License 2.0](./LICENSE).
 [ankit.25bcs10610@sst.scaler.com](mailto:ankit.25bcs10610@sst.scaler.com)
 
 Automation System is a portfolio/reference implementation focused on practical AI automation architecture: useful automation, explicit guardrails, durable review state, and clear human accountability.
+
+## Neyvro outbound automation
+
+The `outreach/` directory contains a separate n8n-driven, approval-first email outreach pilot: research, qualification, contact discovery/verification, draft generation, sending, follow-up and reply monitoring. See [setup and safety instructions](outreach/README.md). Run `npm run test:outreach` for offline tests. Live sends are disabled by default.

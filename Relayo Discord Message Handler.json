@@ -55,7 +55,7 @@
           "parameters": [
             {
               "name": "Authorization",
-              "value": "Bot ADD_YOUR_BOT_TOKEN_HERE"
+              "value": "={{ \"Bot \" + $env.DISCORD_BOT_TOKEN }}"
             }
           ]
         },
