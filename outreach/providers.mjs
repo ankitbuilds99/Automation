@@ -1,3 +1,4 @@
+import { smtpProvider } from './smtp.mjs';
 const timeout = 12_000;
 export async function request(url, options = {}, { retry = true } = {}) {
   for (let attempt = 0; ; attempt++) {
@@ -24,7 +25,7 @@ export function providers(c) {
     const {data}=await request('https://api.hunter.io/v2/email-verifier?'+q);
     return data?.status==='valid' && data?.result !== 'undeliverable' && !data?.accept_all && !data?.disposable;
   }
-  return {
+  const base = {
     async search(company) {
       const data=await request('https://api.tavily.com/search',post({query:company.name+' '+company.domain+' company sales team hiring expansion product B2B customers',max_results:5,search_depth:'basic'},{authorization:'Bearer '+need(c.tavily,'TAVILY_API_KEY')}));
       return (data.results||[]).slice(0,5).map(x=>({url:String(x.url||'').slice(0,500),title:String(x.title||'').slice(0,300),text:String(x.content||'').slice(0,2200)})).filter(x=>/^https?:\/\//.test(x.url));
@@ -68,8 +69,12 @@ export function providers(c) {
       const raw=Buffer.from(headers.join('\r\n')+'\r\n\r\n'+Buffer.from(body).toString('base64').match(/.{1,76}/g).join('\r\n')).toString('base64url');
       return gmail('messages/send',post({raw,...(threadId?{threadId}:{})}),false);
     },
+    async sheetRead() { const url='https://sheets.googleapis.com/v4/spreadsheets/'+encodeURIComponent(need(c.sheetsId,'NEYVRO_SHEETS_ID'))+'/values/'+encodeURIComponent(c.sheetsInput); return (await request(url,{headers:{authorization:'Bearer '+await token()}})).values||[]; },
+    async sheetWrite(values) { const url='https://sheets.googleapis.com/v4/spreadsheets/'+encodeURIComponent(need(c.sheetsId,'NEYVRO_SHEETS_ID'))+'/values/'+encodeURIComponent(c.sheetsReport)+'?valueInputOption=RAW'; return request(url,{method:'PUT',headers:{authorization:'Bearer '+await token(),'content-type':'application/json'},body:JSON.stringify({majorDimension:'ROWS',values})}); },
+    async crm(payload,key) { const url=new URL(need(c.crmUrl,'NEYVRO_CRM_WEBHOOK_URL')); if(url.protocol!=='https:')throw new Error('CRM webhook must use HTTPS'); const response=await fetch(url,{...post(payload,{authorization:'Bearer '+need(c.crmToken,'NEYVRO_CRM_WEBHOOK_TOKEN'),'idempotency-key':key}),signal:AbortSignal.timeout(timeout),redirect:'error'}); if(!response.ok)throw new Error('CRM webhook failed: '+response.status); },
     async notify(message) {
       if(c.slack) { const response=await fetch(c.slack,{...post({text:message}),signal:AbortSignal.timeout(timeout)}); if(!response.ok) throw new Error('Slack notification failed'); }
     }
   };
+  return c.mailProvider==='smtp'?{...base,...smtpProvider(c)}:base;
 }

@@ -1,3 +1,4 @@
+import { experimentVariant } from './advanced.mjs';
 import { readFileSync } from 'node:fs';
 import { now, normalizeEmail, validEmail, putContact, event, suppress, halted } from './store.mjs';
 const prompt = name => readFileSync(new URL('./prompts/'+name+'.txt',import.meta.url),'utf8');
@@ -74,7 +75,8 @@ export function engine(db,c,p) {
   }
   async function makeDraft(contact,step,previous) {
     const research=JSON.parse(contact.research);
-    const raw=await p.ai(prompt('email'),{product:c.product,company:contact.company_name,person:{name:contact.name,role:contact.role},research,step,previous:previous?{subject:previous.subject,body:previous.body}:null});
+    const variant=step===0&&c.experiment?experimentVariant(db,contact):null;
+    const raw=await p.ai(prompt('email')+(variant==='A'?'\nVariant A: subject emphasizes the business challenge.':variant==='B'?'\nVariant B: subject emphasizes a potential business outcome without promising results.':''),{product:c.product,company:contact.company_name,person:{name:contact.name,role:contact.role},research,step,previous:previous?{subject:previous.subject,body:previous.body}:null});
     const draft=validateDraft(raw,previous?.subject);
     db.prepare('INSERT OR IGNORE INTO messages(contact_id,step,subject,body) VALUES(?,?,?,?)').run(contact.id,step,draft.subject,draft.body+footer(c));
   }
@@ -139,6 +141,7 @@ export function engine(db,c,p) {
   async function send() {
     if(!c.live||halted(db)) return {sent:0,disabled:true};
     footer(c);
+    if(c.pilotOnly&&(!c.pilotRecipients?.length||c.pilotRecipients.some(x=>!validEmail(x))))return {sent:0,disabled:true,reason:'Pilot recipient allowlist required'};
     const profile=await p.profile();
     if(normalizeEmail(profile.emailAddress)!==normalizeEmail(c.sender)) throw new Error('Gmail account does not match configured sender');
     // Fail closed if bounce polling is unavailable.
@@ -151,6 +154,7 @@ export function engine(db,c,p) {
     let sent=0,failed=0;
     for(const r of rows) {
       if(halted(db)) break;
+      if(c.pilotOnly&&!c.pilotRecipients.includes(r.email))continue;
       let inReplyTo;
       try {
         if(!(await p.verify(r.email))) { suppress(db,r.email,'verification_failed'); continue; }

@@ -1,6 +1,8 @@
 # Neyvro Outreach — n8n pilot
 
-A separate outbound module for the existing Relayo repository. The five n8n workflows schedule the worker stages; the Node worker owns all sensitive operations and shares a persistent SQLite database. This avoids using Google Sheets as a non-transactional send queue. Google Sheets can be used for CSV import/export; there is no bidirectional Sheets sync. The existing support workflows remain separate.
+**Zoho Mail / SMTP / Docker setup:** see [DEPLOY-ZOHO.md](DEPLOY-ZOHO.md). Seven workflows now include optional reply drafts and integrations; the dashboard is at the worker root URL. Gmail remains supported. The default live pilot also requires NEYVRO_PILOT_RECIPIENTS with owned test recipients.
+
+A separate outbound module for the existing Relayo repository. The seven n8n workflows schedule the worker stages; the Node worker owns all sensitive operations and shares a persistent SQLite database. This avoids using Google Sheets as a non-transactional send queue. Google Sheets can be used for CSV import/export; there is optional prospect import and aggregate report sync through the Sheets API; CSV remains available. The existing support workflows remain separate.
 
 ## Prerequisites
 
@@ -23,7 +25,7 @@ npm run outreach:serve
 
 The worker binds only to loopback by default. Use a trusted private network if n8n is containerized (e.g. a private Docker network with a worker service and URL http://worker:8790); set NEYVRO_HOST accordingly and replace the URL in every HTTP node. Do not expose this service or the existing LLM webhook to the public internet. For n8n Cloud use an authenticated HTTPS private gateway; localhost points to the n8n host, not your laptop.
 
-Import all five files from `outreach/workflows/` into n8n. In n8n create one **Header Auth** credential: Name `Authorization`, Value `Bearer <NEYVRO_API_TOKEN>`. Select it on every HTTP Request node. Edit the URL if necessary. Leave schedules disabled while testing. Start each by Manual Trigger in numbered order; 03 has two HTTP nodes, first draft then send. Sending is disabled by default even when that workflow runs. Some stages may return zero until the prior stage or manual approval has completed.
+Import all seven files from `outreach/workflows/` into n8n. In n8n create one **Header Auth** credential: Name `Authorization`, Value `Bearer <NEYVRO_API_TOKEN>`. Select it on every HTTP Request node. Edit the URL if necessary. Leave schedules disabled while testing. Start each by Manual Trigger in numbered order; 03 has two HTTP nodes, first draft then send. Sending is disabled by default even when that workflow runs. Some stages may return zero until the prior stage or manual approval has completed.
 
 Optional: set NEYVRO_LLM_ROUTER_URL to the existing provider router's secured production webhook, and set provider, model and optional gateway token. The legacy router itself does not enforce this token; put it behind an authenticating proxy before using it. The default uses OpenAI directly.
 
@@ -57,6 +59,6 @@ Pause stops future send claims; it cannot recall an already in-flight request. I
 
 ## Validation and known limitations
 
-Run `npm run test:outreach`. Tests mock all external providers, test state transitions and validate workflow JSON graph references. They do not prove remote API credentials, n8n import compatibility, actual delivery or production behavior. This is an internal pilot: no CRM, multi-tenant dashboard, inbox placement testing, automatic meetings, provider-wide compliance certification, experimental optimization, revenue learning or fully automatic replies. Reply detection relies on Gmail and cannot reliably detect a sender using a different address; bounce parsing handles standard DSN fields; review unusual cases manually. A positive signal score is not proof of purchase intent. Verify all source claims and comply with recipient country rules, Gmail policies and opt-outs before touching live sending. This is not a mass-mail or mailbox rotation tool.
+Run `npm run test:outreach`. Tests mock all external providers, test state transitions and validate workflow JSON graph references. They do not prove remote API credentials, n8n import compatibility, actual delivery or production behavior. This is an internal pilot: generic CRM webhook but no provider-specific CRM adapter, local dashboard but no multi-tenant dashboard, no inbox placement testing, no automatic meetings, no provider-wide compliance certification, descriptive A/B reporting but no automatic optimization, and no fully automatic replies. Reply detection relies on Gmail and cannot reliably detect a sender using a different address; bounce parsing handles standard DSN fields; review unusual cases manually. A positive signal score is not proof of purchase intent. Verify all source claims and comply with recipient country rules, Gmail policies and opt-outs before touching live sending. This is not a mass-mail or mailbox rotation tool.
 
 The legacy Discord workflow no longer contains a literal Authorization value in the working tree. Set DISCORD_BOT_TOKEN in the existing n8n instance (or move it to a proper n8n credential). Revoke and rotate the previously committed token immediately; this change does not purge Git history. Audit the rest of the legacy workflows before exposing them publicly.

@@ -109,3 +109,10 @@ test('AI output, email, CSV and workflow graph validations',()=>{
     for(const n of w.nodes.filter(n=>n.type.endsWith('httpRequest')))assert.equal(n.parameters.genericAuthType,'httpHeaderAuth');
   }
 });
+test('pilot allowlist blocks non-test recipients',async()=>{
+ const f=fixture();const {m}=await ready(f);approve(f.db,m.id);
+ f.c.pilotOnly=true;f.c.pilotRecipients=['owned@example.org'];
+ assert.equal((await f.work.send()).sent,0);assert.equal(f.sendCount(),0);
+ f.c.pilotRecipients=['pat@example.org'];
+ assert.equal((await f.work.send()).sent,1);
+});

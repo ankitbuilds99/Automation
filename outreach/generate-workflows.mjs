@@ -6,8 +6,11 @@ const stages=[
  ['03-email-outreach','Draft and send',15,['drafts','send']],
  ['04-followup-engine','Follow-up drafts',60,['followups']],
  ['05-reply-intelligence','Reply intelligence',10,['replies']],
+ ['06-reply-drafts','Reviewable reply drafts',30,['replyDrafts']],
+ ['07-integrations','Sheets and CRM sync',60,['sheets','crm']],
 ];
 for(const [filename,title,minutes,steps] of stages) {
+  if(process.argv.includes('--new-only')&&!filename.startsWith('06-')&&!filename.startsWith('07-'))continue;
   const nodes=[
     {name:'Manual Trigger',type:'n8n-nodes-base.manualTrigger',typeVersion:1,parameters:{},position:[0,0]},
     {name:'Schedule Trigger',type:'n8n-nodes-base.scheduleTrigger',typeVersion:1.3,parameters:{rule:{interval:[{field:'minutes',minutesInterval:minutes}]}},position:[0,180]},

@@ -1,0 +1,35 @@
+services:
+  worker:
+    build:
+      context: ..
+      dockerfile: outreach/Dockerfile
+    env_file: .env
+    environment:
+      NEYVRO_HOST: 0.0.0.0
+      NEYVRO_DB: /data/outreach.sqlite
+    ports:
+      - "127.0.0.1:8790:8790"
+    volumes:
+      - outreach_db:/data
+    restart: unless-stopped
+  n8n:
+    image: ${N8N_IMAGE:-docker.n8n.io/n8nio/n8n:latest}
+    environment:
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?Set a strong unique n8n encryption key in .env}
+      N8N_HOST: localhost
+      N8N_PORT: 5678
+      N8N_PROTOCOL: http
+      N8N_SECURE_COOKIE: "false" # SSH tunnel only; set true behind HTTPS and configure public URL.
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      GENERIC_TIMEZONE: Asia/Kolkata
+    ports:
+      - "127.0.0.1:5678:5678"
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./compose-workflows:/workflows:ro
+    restart: unless-stopped
+    depends_on:
+      - worker
+volumes:
+  outreach_db:
+  n8n_data:

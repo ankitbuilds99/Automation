@@ -20,6 +20,11 @@ export function openStore(path) {
     CREATE TABLE IF NOT EXISTS suppression (email TEXT PRIMARY KEY, reason TEXT NOT NULL, created_at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS replies (gmail_id TEXT PRIMARY KEY, contact_id INTEGER REFERENCES contacts(id), classification TEXT NOT NULL, snippet TEXT, created_at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, kind TEXT NOT NULL, entity_id INTEGER, detail TEXT NOT NULL, created_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS experiments (contact_id INTEGER PRIMARY KEY REFERENCES contacts(id), variant TEXT NOT NULL CHECK(variant IN ('A','B')), assigned_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS outcomes (contact_id INTEGER PRIMARY KEY REFERENCES contacts(id), stage TEXT NOT NULL CHECK(stage IN ('meeting','won','lost')), revenue_cents INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS reply_drafts (gmail_id TEXT PRIMARY KEY REFERENCES replies(gmail_id), body TEXT NOT NULL, created_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS crm_sync (contact_id INTEGER PRIMARY KEY REFERENCES contacts(id), fingerprint TEXT NOT NULL, synced_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS social_tasks (contact_id INTEGER PRIMARY KEY REFERENCES contacts(id), profile_url TEXT NOT NULL, note TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending');
     CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   `);
   return db;
