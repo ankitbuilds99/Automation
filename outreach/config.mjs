@@ -10,6 +10,8 @@ export function config(env = process.env) {
     db: env.NEYVRO_DB || 'outreach-data/outreach.sqlite',
     port: int('NEYVRO_PORT', 8790, 65535), host: env.NEYVRO_HOST || '127.0.0.1',
     token: env.NEYVRO_API_TOKEN || '', live: env.NEYVRO_SEND_ENABLED === 'true',
+    policyRequired:true,providerApproved:env.NEYVRO_PROVIDER_APPROVED==='true',providerPolicyUrl:env.NEYVRO_PROVIDER_POLICY_URL,providerPolicyReviewedAt:env.NEYVRO_PROVIDER_POLICY_REVIEWED_AT,structuredPermission:true,strictEvidence:true,qualityCheck:true,refreshDays:int('NEYVRO_RESEARCH_REFRESH_DAYS',14,90),
+    operatorToken:env.NEYVRO_OPERATOR_TOKEN||'',viewerToken:env.NEYVRO_VIEWER_TOKEN||'',workerToken:env.NEYVRO_WORKER_TOKEN||'',
     pilotOnly:env.NEYVRO_PILOT_ONLY!=='false',pilotRecipients:(env.NEYVRO_PILOT_RECIPIENTS||'').split(',').map(s=>s.trim().toLowerCase()).filter(Boolean),
     daily: int('NEYVRO_DAILY_LIMIT', 10, 20), batch: int('NEYVRO_BATCH_SIZE', 5, 10),
     minScore: int('NEYVRO_MIN_SCORE', 70, 100),

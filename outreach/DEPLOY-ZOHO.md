@@ -1,4 +1,6 @@
-# Zoho + n8n self-hosted deployment
+# Zoho + n8n self-hosted deployment — draft/read-only
+
+**Policy update:** [Zoho Mail usage policy](https://www.zoho.com/mail/help/usage-policy.html) prohibits automated and marketing emails. Do not activate automated sending using regular Zoho Mail. The worker now blocks known Zoho Mail hostnames even if the send flag is enabled. Use Zoho only for permitted business correspondence and verify whether mailbox access and processing are allowed. Use a separately approved provider for automated sending; a low sending volume does not override provider policy.
 
 Recommended pilot: an Ubuntu VPS with Docker Engine and Compose, SSH keys, a firewall, and a dedicated Zoho mailbox. Use a private SSH tunnel initially (no public n8n or outreach dashboard). A reverse proxy with TLS can be configured later. The server hostname, SSH authorization and account credentials have not been supplied, so this is a reproducible deployment package, not a deployed service.
 
@@ -14,7 +16,7 @@ node outreach/prepare-compose.mjs
 node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
 
-Put the first secret under NEYVRO_API_TOKEN, the second under N8N_ENCRYPTION_KEY in outreach/.env. Do not share either in chat. Pin N8N_IMAGE to a release you have tested before long-running production deployment.
+Put the first secret under NEYVRO_API_TOKEN, the second under N8N_ENCRYPTION_KEY in outreach/.env. Do not share either in chat. Set N8N_IMAGE to an explicit tested release tag before Compose will start. Generate distinct random tokens for admin and worker; use the worker token in n8n.
 
 ## 2. Zoho Mail configuration
 
@@ -63,7 +65,7 @@ Open http://localhost:5678 (n8n), complete the owner account setup, and open htt
 
 Import seven workflow JSON files from compose-workflows (or use n8n's CLI to import /workflows after checking the version's CLI syntax). Assign the Header Auth credential as described in README. Do not activate schedules yet. In dashboard Setup, check readiness and click Verify mailbox connection. This tests SMTP authentication and access to the IMAP inbox without emailing anyone.
 
-Use the dashboard to import companies, record actual eligibility, inspect and approve exact messages; review n8n stages manually. Only when you have an approved owned test recipient should you change the sending flag and restart the worker. Verify delivery, reply detection, opt-out, and bounce processing with the test mailbox before using a real prospect. Set NEYVRO_PILOT_ONLY=false only after completing that review and deciding to leave the allowlisted pilot. The explicit approval, daily cap, kill switch and suppression checks remain in place. SMTP/IMAP uses standard message IDs and inbox searches; it does not guarantee provider inbox placement. Unknown sends stay quarantined. Messages that arrive in different folders, from aliases, or in nonstandard bounce forms need manual review.
+Use the dashboard to import companies, record actual eligibility, inspect and approve exact messages; review n8n stages manually. For Zoho leave sending disabled. For a different provider that explicitly permits the intended use, document permission and review date, grant structured recipient permission, quality-review and approve a draft, then complete a controlled allowlisted pilot. Never use a workaround for provider restrictions. The explicit approval, daily cap, kill switch and suppression checks remain in place. SMTP/IMAP uses standard message IDs and inbox searches; it does not guarantee provider inbox placement. Unknown sends stay quarantined. Messages that arrive in different folders, from aliases, or in nonstandard bounce forms need manual review.
 
 ## 4. Operations
 

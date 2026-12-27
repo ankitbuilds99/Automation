@@ -25,6 +25,24 @@ export function openStore(path) {
     CREATE TABLE IF NOT EXISTS reply_drafts (gmail_id TEXT PRIMARY KEY REFERENCES replies(gmail_id), body TEXT NOT NULL, created_at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS crm_sync (contact_id INTEGER PRIMARY KEY REFERENCES contacts(id), fingerprint TEXT NOT NULL, synced_at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS social_tasks (contact_id INTEGER PRIMARY KEY REFERENCES contacts(id), profile_url TEXT NOT NULL, note TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending');
+    CREATE TABLE IF NOT EXISTS jobs (kind TEXT NOT NULL,entity_id INTEGER NOT NULL,state TEXT NOT NULL,attempts INTEGER NOT NULL,available_at TEXT NOT NULL,lease_until TEXT,lease_token TEXT,PRIMARY KEY(kind,entity_id));
+    CREATE TABLE IF NOT EXISTS reply_checks (contact_id INTEGER PRIMARY KEY REFERENCES contacts(id),checked_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS evidence_history (id INTEGER PRIMARY KEY,company_id INTEGER NOT NULL REFERENCES companies(id),research TEXT NOT NULL,score INTEGER NOT NULL,created_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS draft_quality (message_id INTEGER PRIMARY KEY REFERENCES messages(id),score INTEGER NOT NULL,grounded INTEGER NOT NULL,notes TEXT NOT NULL,created_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS permissions (contact_id INTEGER PRIMARY KEY REFERENCES contacts(id),basis TEXT NOT NULL,source TEXT NOT NULL,reviewed_at TEXT NOT NULL,expires_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS attribution (contact_id INTEGER PRIMARY KEY REFERENCES contacts(id),score INTEGER,signal_type TEXT,variant TEXT,recorded_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS outcome_history (id INTEGER PRIMARY KEY,contact_id INTEGER REFERENCES contacts(id),stage TEXT NOT NULL,revenue_cents INTEGER NOT NULL,created_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS provider_usage (id INTEGER PRIMARY KEY,provider TEXT NOT NULL,operation TEXT NOT NULL,success INTEGER NOT NULL,duration_ms INTEGER NOT NULL,input_tokens INTEGER,output_tokens INTEGER,created_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS audit_log (id INTEGER PRIMARY KEY,actor TEXT NOT NULL,action TEXT NOT NULL,result TEXT NOT NULL,created_at TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS companies_score_idx ON companies(score,updated_at);
+    CREATE INDEX IF NOT EXISTS contacts_company_status_idx ON contacts(company_id,status);
+    CREATE INDEX IF NOT EXISTS contacts_status_next_idx ON contacts(status,next_at);
+    CREATE INDEX IF NOT EXISTS messages_status_idx ON messages(status,id);
+    CREATE INDEX IF NOT EXISTS messages_attempt_idx ON messages(attempt_at);
+    CREATE INDEX IF NOT EXISTS replies_contact_idx ON replies(contact_id,created_at);
+    CREATE INDEX IF NOT EXISTS events_kind_idx ON events(kind,entity_id);
+    CREATE INDEX IF NOT EXISTS jobs_ready_idx ON jobs(kind,state,available_at);
+    CREATE INDEX IF NOT EXISTS provider_usage_time_idx ON provider_usage(created_at);
     CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   `);
   return db;
@@ -55,6 +73,16 @@ export function markEligible(db,id,note) {
   if (typeof note !== 'string' || note.trim().length < 12) throw new Error('Document permission/lawful basis and source before outreach');
   if (!db.prepare("UPDATE contacts SET eligibility=? WHERE id=? AND status='new'").run(note.trim().slice(0,1000),id).changes) throw new Error('Contact unavailable or already contacted');
 }
+export function grantPermission(db,id,{basis,source,expiresAt}){
+  if(!['consent','existing_relationship','other_documented_permission'].includes(basis)||typeof source!=='string'||source.trim().length<12||source.length>1000)throw new Error('Document actual permission basis and source');
+  const expiry=Date.parse(expiresAt);
+  if(!Number.isFinite(expiry)||expiry<=Date.now()||expiry>Date.now()+366*86400000)throw new Error('Permission review expiry must be within one year');
+  const contact=db.prepare('SELECT * FROM contacts WHERE id=?').get(id);
+  if(!contact||contact.status==='suppressed'||db.prepare('SELECT 1 FROM suppression WHERE email=?').get(contact.email))throw new Error('Contact suppressed or unavailable');
+  db.prepare('INSERT INTO permissions VALUES(?,?,?,?,?) ON CONFLICT(contact_id) DO UPDATE SET basis=excluded.basis,source=excluded.source,reviewed_at=excluded.reviewed_at,expires_at=excluded.expires_at').run(id,basis,source.trim(),now(),new Date(expiry).toISOString());
+  db.prepare('UPDATE contacts SET eligibility=? WHERE id=?').run(basis+': '+source.trim(),id);
+}
+export function hasPermission(db,id){return Boolean(db.prepare('SELECT 1 FROM permissions WHERE contact_id=? AND expires_at>?').get(id,now()));}
 export function approve(db,id) {
   const r=db.prepare(`UPDATE messages SET status='approved', approved_at=? WHERE id=? AND status='draft' AND contact_id IN (SELECT id FROM contacts WHERE eligibility IS NOT NULL AND verified_at IS NOT NULL AND status IN ('new','sent') AND email NOT IN (SELECT email FROM suppression))`).run(now(),id);
   if (!r.changes) throw new Error('Draft missing or contact not eligible');

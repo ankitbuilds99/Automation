@@ -12,8 +12,18 @@ services:
     volumes:
       - outreach_db:/data
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:8790/healthz').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
   n8n:
-    image: ${N8N_IMAGE:-docker.n8n.io/n8nio/n8n:latest}
+    image: ${N8N_IMAGE:?Set N8N_IMAGE to a tested pinned release tag}
     environment:
       N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?Set a strong unique n8n encryption key in .env}
       N8N_HOST: localhost
@@ -29,7 +39,8 @@ services:
       - ./compose-workflows:/workflows:ro
     restart: unless-stopped
     depends_on:
-      - worker
+      worker:
+        condition: service_healthy
 volumes:
   outreach_db:
   n8n_data:
